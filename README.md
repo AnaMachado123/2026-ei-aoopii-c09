@@ -19,5 +19,5 @@ O sistema cria um ciclo de feedback entre o utilizador e a máquina, onde as emo
 - Sistema de output (UI, áudio, texto)
 
 ## Equipa
-Ana Carolina Machado Nº 31424
-Diana Matos Nº 31399
+Ana Carolina Machado nº 31424
+Diana Matos nº 31399
