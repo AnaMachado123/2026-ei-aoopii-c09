@@ -1,5 +1,29 @@
+# Python
 venv/
 __pycache__/
 *.pyc
-.DS_Store
+*.pyo
+*.pyd
 .env
+
+# DeepFace / model cache
+.deepface/
+weights/
+backend/models/
+
+# VS Code
+.vscode/
+
+# macOS
+.DS_Store
+
+# React
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs
+*.log
+
+# Screenshots temporários
+docs/screenshots/temp/
