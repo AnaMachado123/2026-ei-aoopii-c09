@@ -14,6 +14,7 @@ def detect_emotion(frame):
             frame,
             actions=["emotion"],
             enforce_detection=False,
+            detector_backend="skip",
             silent=True
         )
 
