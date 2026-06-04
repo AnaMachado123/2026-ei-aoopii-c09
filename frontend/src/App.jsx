@@ -12,7 +12,6 @@ const emotionThemes = {
     description: "You seem lighter right now.",
     quote: "Keep that lightness. Let the moment stay with you.",
     response: "The atmosphere becomes warmer and more open.",
-    flow: "Observing → Happy → Reflecting",
   },
   sad: {
     label: "Sad",
@@ -21,16 +20,14 @@ const emotionThemes = {
     description: "You seem a little low right now.",
     quote: "It is okay to feel this way. Take a slow breath.",
     response: "The interface softens to create a calmer space.",
-    flow: "Observing → Sad → Supporting",
   },
   angry: {
-    label: "Intense",
+    label: "Angry",
     className: "theme-angry",
     status: "High intensity detected",
     description: "You seem to be carrying a stronger emotion.",
     quote: "Pause for a moment. You do not have to react immediately.",
     response: "The atmosphere slows down and reduces visual intensity.",
-    flow: "Observing → Intense → Calming",
   },
   surprise: {
     label: "Surprised",
@@ -39,16 +36,14 @@ const emotionThemes = {
     description: "Something seems to have caught your attention.",
     quote: "The mirror noticed a shift in your expression.",
     response: "The interface becomes more vivid and responsive.",
-    flow: "Observing → Surprised → Adapting",
   },
   fear: {
-    label: "Alert",
+    label: "Fear",
     className: "theme-fear",
     status: "Alert expression detected",
     description: "You seem more alert right now.",
     quote: "Take your time. The space around you can become softer.",
     response: "The atmosphere becomes quieter and less stimulating.",
-    flow: "Observing → Alert → Softening",
   },
   disgust: {
     label: "Uneasy",
@@ -57,27 +52,26 @@ const emotionThemes = {
     description: "You seem slightly uncomfortable.",
     quote: "The mirror senses tension and gives the space back to you.",
     response: "The interface becomes more neutral and balanced.",
-    flow: "Observing → Uneasy → Balancing",
   },
   neutral: {
-    label: "Neutral",
+    label: "Calm",
     className: "theme-neutral",
     status: "Observing expression",
     description: "Your expression seems balanced at the moment.",
     quote: "The mirror is listening quietly.",
     response: "The atmosphere remains soft and stable.",
-    flow: "Neutral → Observing → Reflecting",
   },
 };
 
 function App() {
   const webcamRef = useRef(null);
+  const faceBoxOriginalRef = useRef(null);
 
   const [emotion, setEmotion] = useState("neutral");
-  const [recentFlow, setRecentFlow] = useState(["Neutral"]);
   const [isDetecting, setIsDetecting] = useState(false);
   const [faceBox, setFaceBox] = useState(null);
   const [faceTrackingReady, setFaceTrackingReady] = useState(false);
+  const [debugEmotion, setDebugEmotion] = useState("neutral");
 
   const theme = emotionThemes[emotion] || emotionThemes.neutral;
 
@@ -104,6 +98,8 @@ function App() {
               );
 
               if (box) {
+                faceBoxOriginalRef.current = box;
+
                 const displayWidth = video.clientWidth;
                 const displayHeight = video.clientHeight;
 
@@ -113,16 +109,15 @@ function App() {
                 const scaledWidth = box.width * scaleX;
                 const scaledHeight = box.height * scaleY;
 
-                const scaledBox = {
+                setFaceBox({
                   x: displayWidth - box.x * scaleX - scaledWidth,
                   y: box.y * scaleY,
                   width: scaledWidth,
                   height: scaledHeight,
-                };
-
-                setFaceBox(scaledBox);
+                });
               }
             } else {
+              faceBoxOriginalRef.current = null;
               setFaceBox(null);
             }
           }
@@ -139,9 +134,7 @@ function App() {
 
     startFaceTracking();
 
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-    };
+    return () => cancelAnimationFrame(animationFrameId);
   }, []);
 
   useEffect(() => {
@@ -150,25 +143,47 @@ function App() {
     const interval = setInterval(async () => {
       if (!webcamRef.current || isRequestRunning) return;
 
-      const screenshot = webcamRef.current.getScreenshot();
-      if (!screenshot) return;
+      const video = webcamRef.current.video;
+      const box = faceBoxOriginalRef.current;
+
+      if (!video || video.readyState < 2 || !box) return;
 
       try {
         isRequestRunning = true;
         setIsDetecting(true);
 
-        const result = await detectEmotionFromImage(screenshot);
+        const canvas = document.createElement("canvas");
+        canvas.width = 224;
+        canvas.height = 224;
 
-        const detectedEmotion = result?.emotion || "neutral";
-        const confidence = result?.confidence || 0;
+        const ctx = canvas.getContext("2d");
 
-        if (emotionThemes[detectedEmotion] && confidence >= 70) {
+        ctx.drawImage(
+          video,
+          box.x,
+          box.y,
+          box.width,
+          box.height,
+          0,
+          0,
+          224,
+          224
+        );
+
+        const faceImage = canvas.toDataURL("image/jpeg", 0.95);
+        const result = await detectEmotionFromImage(faceImage);
+
+        const detectedEmotion = String(result?.emotion || "neutral")
+          .toLowerCase()
+          .trim();
+
+        console.log("Backend emotion:", result);
+        console.log("UI emotion:", detectedEmotion);
+
+        setDebugEmotion(detectedEmotion);
+
+        if (emotionThemes[detectedEmotion]) {
           setEmotion(detectedEmotion);
-
-          setRecentFlow((previous) => {
-            const label = emotionThemes[detectedEmotion].label;
-            return [...previous, label].slice(-4);
-          });
         }
       } catch (error) {
         console.error("Emotion detection error:", error);
@@ -176,7 +191,7 @@ function App() {
         isRequestRunning = false;
         setIsDetecting(false);
       }
-    }, 200);
+    }, 1000);
 
     return () => clearInterval(interval);
   }, []);
@@ -191,6 +206,7 @@ function App() {
             A real-time mirror that reads facial expression and changes the
             atmosphere around the user.
           </p>
+          <p>Debug emotion: {debugEmotion}</p>
         </div>
 
         <div className="system-status">
@@ -267,7 +283,6 @@ function App() {
           </div>
         </aside>
       </section>
-
     </main>
   );
 }

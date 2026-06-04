@@ -42,13 +42,22 @@ export function getFaceBox(faceLandmarks, videoWidth, videoHeight) {
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
 
-  const paddingX = (maxX - minX) * 0.15;
-  const paddingY = (maxY - minY) * 0.2;
+  const boxWidth = maxX - minX;
+  const boxHeight = maxY - minY;
+
+  const paddingX = boxWidth * 0.3;
+  const paddingY = boxHeight * 0.35;
+
+  const x = Math.max(minX - paddingX, 0);
+  const y = Math.max(minY - paddingY, 0);
+
+  const width = Math.min(boxWidth + paddingX * 2, videoWidth - x);
+  const height = Math.min(boxHeight + paddingY * 2, videoHeight - y);
 
   return {
-    x: Math.max(minX - paddingX, 0),
-    y: Math.max(minY - paddingY, 0),
-    width: Math.min(maxX - minX + paddingX * 2, videoWidth),
-    height: Math.min(maxY - minY + paddingY * 2, videoHeight),
+    x,
+    y,
+    width,
+    height,
   };
 }

@@ -35,12 +35,12 @@
 }
 
 .theme-surprise {
-  --bg: #f38926;
-  --panel: #fbf4ff;
-  --border: #d8c0ec;
-  --text: #2b1b3d;
-  --muted: #6b4e84;
-  --accent: #8c3fd1;
+  --bg: #45df50;
+  --panel: #f4fff4;
+  --border: #c0eccf;
+  --text: #1b3d21;
+  --muted: #4e8454;
+  --accent: #24be50;
 }
 
 .theme-fear {
@@ -49,7 +49,7 @@
   --border: #c8cce8;
   --text: #1e2138;
   --muted: #565b7a;
-  --accent: #4351a8;
+  --accent: #000000;
 }
 
 .theme-disgust {
