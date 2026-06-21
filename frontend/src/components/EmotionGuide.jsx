@@ -3,7 +3,6 @@ function EmotionGuide({ activeEmotion }) {
     { name: "Happy", icon: "🙂", cues: ["Visible smile", "Raised mouth corners"] },
     { name: "Sad", icon: "😔", cues: ["Mouth corners lowered", "Softer eyes"] },
     { name: "Angry", icon: "😠", cues: ["Brows lowered", "Brows pulled together"] },
-    { name: "Disgust", icon: "🤢", cues: ["Nose tension", "Upper lip raised"] },
     { name: "Fear", icon: "😨", cues: ["Eyes wide open", "Raised brows"] },
     { name: "Surprised", icon: "😮", cues: ["Mouth open", "Raised eyebrows"] },
     { name: "Calm", icon: "😌", cues: ["Relaxed expression", "Low facial tension"] },

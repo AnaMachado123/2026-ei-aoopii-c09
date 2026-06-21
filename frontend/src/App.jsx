@@ -7,21 +7,21 @@ import {
   getFacialCues,
 } from "./services/faceTracking";
 import "./App.css";
+
 import { emotionThemes } from "./data/emotionThemes";
 import {
   EMPTY_SCORES,
   normalizeScores,
   averageScoreHistory,
-  getStableEmotion,
-  getConfidenceLevel,
   buildCueMessage,
-  refineEmotionWithCues,
   buildEmotionRadarData,
+  createEmotionEngineState,
+  updateEmotionEngine,
 } from "./utils/emotionUtils";
+
 import EmotionGuide from "./components/EmotionGuide";
 import EmotionChart from "./components/EmotionChart";
 import EmotionPanel from "./components/EmotionPanel";
-
 
 function buildFaceOverlay(faceLandmarks, displayWidth, displayHeight) {
   if (!faceLandmarks || faceLandmarks.length === 0) return null;
@@ -30,10 +30,7 @@ function buildFaceOverlay(faceLandmarks, displayWidth, displayHeight) {
 
   function p(index) {
     const point = landmarks[index];
-
-    if (!point) {
-      return { x: 0, y: 0 };
-    }
+    if (!point) return { x: 0, y: 0 };
 
     return {
       x: displayWidth - point.x * displayWidth,
@@ -61,69 +58,83 @@ function buildFaceOverlay(faceLandmarks, displayWidth, displayHeight) {
   };
 }
 
-
 function App() {
   const webcamRef = useRef(null);
   const faceBoxOriginalRef = useRef(null);
   const latestFacialCuesRef = useRef(null);
   const scoreHistoryRef = useRef([]);
-  const emotionHistoryRef = useRef([]);
+  const emotionEngineRef = useRef(createEmotionEngineState());
   const audioRef = useRef(null);
 
   const [emotion, setEmotion] = useState("neutral");
   const [scores, setScores] = useState(EMPTY_SCORES);
-  const [confidence, setConfidence] = useState(0);
-  const [confidenceLevel, setConfidenceLevel] = useState("low");
-  const [rawEmotion, setRawEmotion] = useState("neutral");
   const [facialCues, setFacialCues] = useState(null);
   const [faceOverlay, setFaceOverlay] = useState(null);
-
-  const [isDetecting, setIsDetecting] = useState(false);
   const [faceBox, setFaceBox] = useState(null);
   const [faceTrackingReady, setFaceTrackingReady] = useState(false);
-  const [debugEmotion, setDebugEmotion] = useState("neutral");
+  const [isDetecting, setIsDetecting] = useState(false);
   const [volume, setVolume] = useState(0.35);
   const [isMusicEnabled, setIsMusicEnabled] = useState(false);
 
   const theme = emotionThemes[emotion] || emotionThemes.neutral;
-  const cueMessage = buildCueMessage(emotion, facialCues);
+  const cueMessage = buildCueMessage(emotion);
+
+  
   const radarData = buildEmotionRadarData(scores);
 
   function getMusicForEmotion(currentEmotion) {
-    const musicMap = {
-      happy: "/audio/happy.mp3",
-      sad: "/audio/sad.mp3",
-      angry: "/audio/angry.mp3",
-      fear: "/audio/fear.mp3",
-      surprise: "/audio/surprise.mp3",
-      disgust: "/audio/disgust.mp3",
-      neutral: "/audio/neutral.mp3",
-    };
+  const musicMap = {
+    happy: "/audio/happy.mp3",
+    sad: "/audio/sad.mp3",
+    angry: "/audio/angry.mp3",
+    fear: "/audio/fear.mp3",
+    surprise: "/audio/surprised.mp3",
+    disgust: "/audio/disgust.mp3",
+    neutral: "/audio/neutral.mp3",
+  };
 
-    return musicMap[currentEmotion] || musicMap.neutral;
-  }
+  return musicMap[currentEmotion] || musicMap.neutral;
+}
+
+function getMusicStartTime(currentEmotion) {
+  const startMap = {
+    happy: 0,
+    sad: 67, 
+    angry: 0,
+    fear: 0,
+    surprise: 73,
+    disgust: 0,
+    neutral: 0,
+  };
+
+  return startMap[currentEmotion] || 0;
+}
 
   function handleToggleMusic() {
-    const audio = audioRef.current;
-    if (!audio) return;
+  const audio = audioRef.current;
+  if (!audio) return;
 
-    if (isMusicEnabled) {
-      audio.pause();
-      setIsMusicEnabled(false);
-      return;
-    }
-
-    audio.volume = volume;
-    audio.loop = true;
-    audio.src = getMusicForEmotion(emotion);
-
-    audio
-      .play()
-      .then(() => setIsMusicEnabled(true))
-      .catch(() => {
-        console.log("Autoplay blocked. User interaction required.");
-      });
+  if (isMusicEnabled) {
+    audio.pause();
+    setIsMusicEnabled(false);
+    return;
   }
+
+  audio.volume = volume;
+  audio.loop = true;
+  audio.src = getMusicForEmotion(emotion);
+
+  audio.onloadedmetadata = () => {
+    audio.currentTime = getMusicStartTime(emotion);
+  };
+
+  audio
+    .play()
+    .then(() => setIsMusicEnabled(true))
+    .catch(() => {
+      console.log("Autoplay blocked. User interaction required.");
+    });
+}
 
   useEffect(() => {
     let animationFrameId;
@@ -186,16 +197,13 @@ function App() {
               faceBoxOriginalRef.current = null;
               latestFacialCuesRef.current = null;
               scoreHistoryRef.current = [];
-              emotionHistoryRef.current = [];
+              emotionEngineRef.current = createEmotionEngineState();
+
               setFacialCues(null);
               setFaceOverlay(null);
               setFaceBox(null);
               setScores(EMPTY_SCORES);
-              setConfidence(0);
-              setConfidenceLevel("low");
               setEmotion("neutral");
-              setDebugEmotion("neutral");
-              setRawEmotion("neutral");
             }
           }
 
@@ -260,36 +268,22 @@ function App() {
         scoreHistoryRef.current = [
           ...scoreHistoryRef.current,
           backendScores,
-        ].slice(-5);
+        ].slice(-8);
 
         const averagedScores = averageScoreHistory(scoreHistoryRef.current);
 
-        const averagedBackendConfidence =
-          averagedScores[backendEmotion] || Number(result?.confidence || 0);
+        const engineResult = updateEmotionEngine(emotionEngineRef.current, {
+          deepFaceEmotion: backendEmotion,
+          scores: averagedScores,
+          facialCues: currentCues,
+        });
 
-        const refinedEmotion = refineEmotionWithCues(
-          backendEmotion,
-          averagedScores,
-          currentCues,
-          averagedBackendConfidence
-        );
+        emotionEngineRef.current = engineResult.state;
 
-        emotionHistoryRef.current = [
-          ...emotionHistoryRef.current,
-          refinedEmotion,
-        ].slice(-5);
+        setScores(engineResult.fusionScores);
 
-        const stableEmotion = getStableEmotion(emotionHistoryRef.current);
-        const stableConfidence = Number(averagedScores[stableEmotion] || 0);
-
-        setScores(averagedScores);
-        setConfidence(stableConfidence);
-        setConfidenceLevel(getConfidenceLevel(stableConfidence));
-        setRawEmotion(result?.raw_emotion || backendEmotion);
-        setDebugEmotion(stableEmotion);
-
-        if (emotionThemes[stableEmotion]) {
-          setEmotion(stableEmotion);
+        if (emotionThemes[engineResult.stableEmotion]) {
+          setEmotion(engineResult.stableEmotion);
         }
       } catch (error) {
         console.error("Emotion detection error:", error);
@@ -297,7 +291,7 @@ function App() {
         isRequestRunning = false;
         setIsDetecting(false);
       }
-    }, 1000);
+    }, 850);
 
     return () => clearInterval(interval);
   }, []);
@@ -331,23 +325,17 @@ function App() {
 
       <header className="header">
         <div>
-          <p className="eyebrow">COMPUTER VISION · AFFECTIVE INTERACTION</p>
+          <p className="eyebrow">Computer Vision · Affective Interaction</p>
           <h1>Emotion Mirror</h1>
           <p className="subtitle">
-            A real-time mirror that reads facial expression and changes the
-            atmosphere around the user.
-          </p>
-          <p>
-            Debug: {debugEmotion} · Raw: {rawEmotion} · Confidence:{" "}
-            {confidence.toFixed(1)}% ({confidenceLevel})
+            A real-time emotional mirror that reacts softly to your facial
+            expression.
           </p>
         </div>
 
         <div className="system-status">
-          <span
-            className={isDetecting ? "status-dot detecting" : "status-dot"}
-          ></span>
-          {theme.status}
+          <span className={isDetecting ? "status-dot detecting" : "status-dot"} />
+          <span>{faceTrackingReady ? theme.status : "Preparing mirror"}</span>
         </div>
       </header>
 
@@ -356,9 +344,7 @@ function App() {
           <div className="panel-header">
             <span>Live mirror</span>
             <strong>
-              {faceTrackingReady
-                ? "Face tracking active"
-                : "Preparing face tracking"}
+              {faceTrackingReady ? "Face tracking active" : "Starting camera"}
             </strong>
           </div>
 
@@ -381,9 +367,7 @@ function App() {
                 {faceOverlay.lines.map((line, lineIndex) => (
                   <polyline
                     key={`line-${lineIndex}`}
-                    points={line
-                      .map((point) => `${point.x},${point.y}`)
-                      .join(" ")}
+                    points={line.map((point) => `${point.x},${point.y}`).join(" ")}
                   />
                 ))}
 
@@ -408,16 +392,16 @@ function App() {
                   height: `${faceBox.height}px`,
                 }}
               >
-                <span></span>
-                <span></span>
-                <span></span>
-                <span></span>
+                <span />
+                <span />
+                <span />
+                <span />
               </div>
             )}
 
             <div className="camera-caption">
-              <strong>Scanning your emotion...</strong>
-              <p>Analyzing facial landmarks and expression cues in real time.</p>
+              <strong>Reading your expression</strong>
+              <p>The mirror combines facial landmarks and emotion prediction.</p>
             </div>
           </div>
         </div>
@@ -432,10 +416,16 @@ function App() {
         />
       </section>
 
-      <section className="lower-dashboard">
+      <section className="lower-dashboard clean-dashboard">
         <EmotionGuide activeEmotion={theme.label} />
-        <EmotionChart radarData={radarData} />
+
+        <EmotionChart
+          radarData={radarData}
+          finalEmotion={theme.label}
+          facialCues={facialCues}
+        />
       </section>
+  
     </main>
   );
 }

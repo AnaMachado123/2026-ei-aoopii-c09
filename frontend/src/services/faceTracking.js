@@ -60,21 +60,22 @@ function distance(a, b) {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-function clamp(value, min, max) {
-  return Math.min(Math.max(value, min), max);
+function clamp(value, min = 0, max = 1) {
+  return Math.min(Math.max(Number(value || 0), min), max);
 }
 
 function getBlendshapeScore(faceBlendshapes, name) {
   const categories = faceBlendshapes?.[0]?.categories || [];
   const item = categories.find((category) => category.categoryName === name);
 
-  return item ? item.score : 0;
+  return item ? Number(item.score || 0) : 0;
 }
 
 export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
   if (!faceLandmarks || faceLandmarks.length === 0) {
     return {
       smile: false,
+      smileStrong: false,
       sadCue: false,
       mouthOpen: false,
       eyesWide: false,
@@ -85,6 +86,7 @@ export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
       upperLipRaised: false,
       lipTightness: false,
       facialTension: false,
+      lowMovement: true,
       likelyEmotionFromCues: "neutral",
       cues: [],
       metrics: {},
@@ -109,19 +111,15 @@ export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
   const leftEyeCenter = l[33];
   const rightEyeCenter = l[263];
 
-  const noseTop = l[6];
-  const noseBottom = l[2];
-  const upperNose = l[168];
-
   const faceLeft = l[234];
   const faceRight = l[454];
 
   const faceWidth = distance(faceLeft, faceRight) || 1;
 
   const mouthWidth = distance(leftMouth, rightMouth);
-  const mouthOpen = distance(upperLip, lowerLip);
+  const mouthOpenDistance = distance(upperLip, lowerLip);
 
-  const eyeOpen =
+  const eyeOpenDistance =
     (distance(leftEyeTop, leftEyeBottom) +
       distance(rightEyeTop, rightEyeBottom)) /
     2;
@@ -132,16 +130,18 @@ export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
     2;
 
   const browInnerDistance = distance(leftBrowInner, rightBrowInner);
-  const noseCompression = distance(noseTop, noseBottom);
-  const upperLipNoseDistance = distance(upperLip, upperNose);
 
-  const smileRatio = clamp(mouthWidth / faceWidth, 0, 1);
-  const mouthOpenRatio = clamp(mouthOpen / faceWidth, 0, 1);
-  const eyeOpenRatio = clamp(eyeOpen / faceWidth, 0, 1);
-  const eyebrowRaiseRatio = clamp(browEyeDistance / faceWidth, 0, 1);
-  const browPinchRatio = clamp(browInnerDistance / faceWidth, 0, 1);
-  const noseCompressionRatio = clamp(noseCompression / faceWidth, 0, 1);
-  const upperLipRaiseRatio = clamp(upperLipNoseDistance / faceWidth, 0, 1);
+  const mouthWidthRatio = clamp(mouthWidth / faceWidth);
+  const mouthOpenRatio = clamp(mouthOpenDistance / faceWidth);
+  const eyeOpenRatio = clamp(eyeOpenDistance / faceWidth);
+  const eyebrowRaiseRatio = clamp(browEyeDistance / faceWidth);
+  const browPinchRatio = clamp(browInnerDistance / faceWidth);
+
+  const mouthCornersY = (leftMouth.y + rightMouth.y) / 2;
+  const mouthCenterY = (upperLip.y + lowerLip.y) / 2;
+  const mouthCornerDropRatio = clamp(
+    (mouthCornersY - mouthCenterY) / faceWidth
+  );
 
   const mouthSmileLeft = getBlendshapeScore(faceBlendshapes, "mouthSmileLeft");
   const mouthSmileRight = getBlendshapeScore(faceBlendshapes, "mouthSmileRight");
@@ -154,6 +154,7 @@ export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
 
   const noseSneerLeft = getBlendshapeScore(faceBlendshapes, "noseSneerLeft");
   const noseSneerRight = getBlendshapeScore(faceBlendshapes, "noseSneerRight");
+
   const upperLipRaiseLeft = getBlendshapeScore(
     faceBlendshapes,
     "mouthUpperUpLeft"
@@ -168,90 +169,124 @@ export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
   const eyeWideRight = getBlendshapeScore(faceBlendshapes, "eyeWideRight");
 
   const smileBlend = (mouthSmileLeft + mouthSmileRight) / 2;
-  const sadBlend = (mouthFrownLeft + mouthFrownRight + browInnerUp) / 3;
+  const frownBlend = (mouthFrownLeft + mouthFrownRight) / 2;
   const angryBlend = (browDownLeft + browDownRight) / 2;
+  const eyeWideBlend = (eyeWideLeft + eyeWideRight) / 2;
+
   const disgustBlend =
     (noseSneerLeft + noseSneerRight + upperLipRaiseLeft + upperLipRaiseRight) /
     4;
-  const eyeWideBlend = (eyeWideLeft + eyeWideRight) / 2;
 
-  const smile = smileBlend > 0.35 && smileRatio > 0.35;
-  const sadCue = sadBlend > 0.2;
-  const mouthOpenDetected = mouthOpenRatio > 0.055 || jawOpen > 0.25;
-  const eyesWide = eyeOpenRatio > 0.035 || eyeWideBlend > 0.25;
+  const smile = smileBlend > 0.38;
+  const smileStrong = smileBlend > 0.55;
 
-  const eyebrowsRaised = eyebrowRaiseRatio > 0.13 || browInnerUp > 0.22;
-  const eyebrowsLowered = eyebrowRaiseRatio < 0.095 || angryBlend > 0.22;
-  const eyebrowsPinched = browPinchRatio < 0.17 || angryBlend > 0.22;
+  const mouthOpen = jawOpen > 0.45 || mouthOpenRatio > 0.09;
 
-  const noseWrinkle = noseCompressionRatio < 0.17 || disgustBlend > 0.16;
-  const upperLipRaised = upperLipRaiseRatio < 0.105 || disgustBlend > 0.16;
+  const eyebrowsRaised =
+    browInnerUp > 0.52 || eyebrowRaiseRatio > 0.18;
 
-  const lipTightness = mouthOpenRatio < 0.022 && smileBlend < 0.15;
-  const facialTension = lipTightness && eyeOpenRatio < 0.03;
+  const eyesWide =
+    eyeWideBlend > 0.08 || eyeOpenRatio > 0.045;
+
+  const eyebrowsLowered =
+    angryBlend > 0.10 || browDownLeft > 0.10 || browDownRight > 0.10;
+
+  const eyebrowsPinched =
+    angryBlend > 0.10 && browPinchRatio < 0.28;
+
+  const noseWrinkle =
+    noseSneerLeft > 0.38 || noseSneerRight > 0.38;
+
+  const upperLipRaised =
+    upperLipRaiseLeft > 0.38 || upperLipRaiseRight > 0.38;
+
+  const sadCue =
+  !smile &&
+  !mouthOpen &&
+  !eyesWide &&
+  !eyebrowsRaised &&
+  !eyebrowsLowered &&
+  !eyebrowsPinched &&
+  (
+    frownBlend > 0.12 ||
+    mouthFrownLeft > 0.16 ||
+    mouthFrownRight > 0.16 ||
+    mouthCornerDropRatio > 0.04
+  );
+
+  const lipTightness =
+    mouthOpenRatio < 0.026 &&
+    smileBlend < 0.18 &&
+    jawOpen < 0.18;
+
+  const facialTension =
+    lipTightness &&
+    (angryBlend > 0.2 || browPinchRatio < 0.19);
+
+  const lowMovement =
+    !smile &&
+    !mouthOpen &&
+    smileBlend < 0.18 &&
+    frownBlend < 0.12 &&
+    angryBlend < 0.08 &&
+    eyeWideBlend < 0.08 &&
+    jawOpen < 0.18 &&
+    disgustBlend < 0.15;
 
   const cues = [];
 
-  if (sadCue) {
+  if (smile) {
     cues.push({
-      cue: "Mouth corners lowered or inner brows raised",
-      interpretation: "Often associated with sadness or low emotional energy",
-      emotion: "sad",
+      cue: "Visible smile",
+      interpretation: "Associated with happiness",
+      emotion: "happy",
     });
   }
 
-  if (noseWrinkle || upperLipRaised) {
+  if (sadCue) {
     cues.push({
-      cue: "Nose sneer or upper lip raised",
-      interpretation: "Often associated with disgust or discomfort",
-      emotion: "disgust",
+      cue: "Lowered mouth corners",
+      interpretation: "Associated with sadness or low energy",
+      emotion: "sad",
     });
   }
 
   if (eyebrowsLowered && eyebrowsPinched) {
     cues.push({
       cue: "Lowered and pinched eyebrows",
-      interpretation: "Often associated with anger or facial tension",
+      interpretation: "Associated with anger or facial tension",
       emotion: "angry",
     });
   }
 
-  if (smile) {
+  if (!smile && (noseWrinkle || upperLipRaised)) {
     cues.push({
-      cue: "Visible smile",
-      interpretation: "Associated with happiness or positive affect",
-      emotion: "happy",
+      cue: "Upper lip or nose tension",
+      interpretation: "Associated with discomfort",
+      emotion: "disgust",
     });
   }
 
-  if (mouthOpenDetected) {
+  if (mouthOpen && eyebrowsRaised) {
     cues.push({
-      cue: "Mouth slightly open",
-      interpretation: "Can indicate surprise, fear, or strong reaction",
+      cue: "Mouth open with raised brows",
+      interpretation: "Associated with surprise",
       emotion: "surprise",
     });
   }
 
-  if (eyesWide) {
+  if (eyesWide && eyebrowsRaised && !mouthOpen) {
     cues.push({
-      cue: "Eyes more open",
-      interpretation: "Often associated with alertness, surprise, or fear",
+      cue: "Wide eyes with raised brows",
+      interpretation: "Associated with fear or alertness",
       emotion: "fear",
     });
   }
 
-  if (eyebrowsRaised && !sadCue) {
+  if (lowMovement) {
     cues.push({
-      cue: "Eyebrows raised",
-      interpretation: "Often associated with surprise or alertness",
-      emotion: "surprise",
-    });
-  }
-
-  if (facialTension) {
-    cues.push({
-      cue: "Low facial movement with tension",
-      interpretation: "Can indicate calm, anger, or discomfort depending on context",
+      cue: "Relaxed expression",
+      interpretation: "Associated with calm or neutral expression",
       emotion: "neutral",
     });
   }
@@ -275,8 +310,9 @@ export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
 
   return {
     smile,
+    smileStrong,
     sadCue,
-    mouthOpen: mouthOpenDetected,
+    mouthOpen,
     eyesWide,
     eyebrowsRaised,
     eyebrowsLowered,
@@ -285,18 +321,20 @@ export function getFacialCues(faceLandmarks, faceBlendshapes = []) {
     upperLipRaised,
     lipTightness,
     facialTension,
+    lowMovement,
     likelyEmotionFromCues,
     cues,
     metrics: {
-      smileRatio: Number(smileRatio.toFixed(3)),
+      mouthWidthRatio: Number(mouthWidthRatio.toFixed(3)),
       mouthOpenRatio: Number(mouthOpenRatio.toFixed(3)),
       eyeOpenRatio: Number(eyeOpenRatio.toFixed(3)),
       eyebrowRaiseRatio: Number(eyebrowRaiseRatio.toFixed(3)),
       browPinchRatio: Number(browPinchRatio.toFixed(3)),
-      noseCompressionRatio: Number(noseCompressionRatio.toFixed(3)),
-      upperLipRaiseRatio: Number(upperLipRaiseRatio.toFixed(3)),
+      mouthCornerDropRatio: Number(mouthCornerDropRatio.toFixed(3)),
       smileBlend: Number(smileBlend.toFixed(3)),
-      sadBlend: Number(sadBlend.toFixed(3)),
+      sadBlend: Number(
+        Math.max(frownBlend, mouthCornerDropRatio * 7).toFixed(3)
+      ),
       angryBlend: Number(angryBlend.toFixed(3)),
       disgustBlend: Number(disgustBlend.toFixed(3)),
       eyeWideBlend: Number(eyeWideBlend.toFixed(3)),
