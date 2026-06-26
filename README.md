@@ -56,18 +56,24 @@ Interface adaptativa: cor, música, texto e gráficos
 ## Instruções de como correr o projeto:
 
 Clonar o repositório:
+```text
 git clone <link-do-repositorio>
 cd EmotionMirror
+```
 
 Iniciar o backend:
+```text
 cd backend
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
+```
 
 Abrir um novo terminal e iniciar o frontend:
+```text
 cd frontend
 npm install
 npm run dev
+```
 
 Abrir o navegador em:
 http://localhost:5173
