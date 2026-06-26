@@ -51,7 +51,7 @@ DeepFace classifica a emoção
 Processamento emocional
    ↓
 Interface adaptativa: cor, música, texto e gráficos
-
+```
 
 ## Instruções de como correr o projeto:
 
