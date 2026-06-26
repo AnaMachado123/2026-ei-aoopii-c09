@@ -8,15 +8,72 @@ O sistema cria um ciclo de feedback entre o utilizador e a máquina, onde as emo
 ## Funcionalidades
 - Deteção de expressões faciais em tempo real
 - Classificação de emoções
-- Respostas dinâmicas:
-  - Música adaptada ao humor
-  - Cores da interface ajustam-se às emoções
-  - Texto que reflete o estado emocional
+- Rastreamento facial com MediaPipe
+- Análise emocional com DeepFace
+- Interface adaptativa:
+  - Música ajustada à emoção
+  - Cores dinâmicas
+  - Mensagens personalizadas
+  - Gráficos de apoio à análise emocional
 
 ## Tecnologias
-- MediaPipe Face Mesh
-- Classificador de emoções
-- Sistema de output (UI, áudio, texto)
+### Frontend
+- React
+- Vite
+- JavaScript
+- CSS
+- MediaPipe Face Landmarker
+- React Webcam
+
+### Backend
+- Python
+- FastAPI
+- OpenCV
+- NumPy
+- DeepFace
+- Uvicorn
+
+## Arquitetura do sistema
+
+Pipeline geral:
+
+Webcam
+   ↓
+MediaPipe Face Landmarker
+   ↓
+Extração / deteção do rosto
+   ↓
+Envio do frame para o backend
+   ↓
+DeepFace classifica a emoção
+   ↓
+Processamento emocional
+   ↓
+Interface adaptativa: cor, música, texto e gráficos
+
+
+## Instruções de como correr o projeto:
+
+Clonar o repositório:
+git clone <link-do-repositorio>
+cd EmotionMirror
+
+Iniciar o backend:
+cd backend
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+
+Abrir um novo terminal e iniciar o frontend:
+cd frontend
+npm install
+npm run dev
+
+Abrir o navegador em:
+http://localhost:5173
+
+Permitir o acesso à webcam quando solicitado. O sistema iniciará automaticamente a deteção e análise emocional em tempo real.
+
+
 
 ## Equipa
 Ana Carolina Machado nº 31424
