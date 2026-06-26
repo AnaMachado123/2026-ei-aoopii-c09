@@ -37,6 +37,7 @@ O sistema cria um ciclo de feedback entre o utilizador e a máquina, onde as emo
 
 Pipeline geral:
 
+```text
 Webcam
    ↓
 MediaPipe Face Landmarker
