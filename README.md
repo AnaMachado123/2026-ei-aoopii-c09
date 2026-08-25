@@ -1,87 +1,107 @@
 # Emotion Mirror
 
-## Resumo
-Emotion Mirror é um sistema interativo que deteta expressões faciais em tempo real através da webcam e responde ao estado emocional do utilizador.
+**Emotion Mirror** is an interactive web application that detects facial expressions in real time through the webcam and adapts the user experience according to the detected emotional state.
 
-O sistema cria um ciclo de feedback entre o utilizador e a máquina, onde as emoções são analisadas continuamente e refletidas através de diferentes outputs.
+The project combines **computer vision, emotion recognition and frontend interaction** to create a continuous feedback loop between the user and the application.
 
-## Funcionalidades
-- Deteção de expressões faciais em tempo real
-- Classificação de emoções
-- Rastreamento facial com MediaPipe
-- Análise emocional com DeepFace
-- Interface adaptativa:
-  - Música ajustada à emoção
-  - Cores dinâmicas
-  - Mensagens personalizadas
-  - Gráficos de apoio à análise emocional
+## About
 
-## Tecnologias
+The goal of Emotion Mirror is to explore how software can respond dynamically to human emotions.
+
+The application continuously analyzes facial expressions and reflects the detected emotional state through different interface elements, including **music, colors, personalized messages and visual analytics**.
+
+The system combines client-side facial tracking with backend emotion analysis to provide a responsive and interactive experience.
+
+## Features
+
+* Real-time facial expression detection
+* Emotion classification
+* Facial tracking with MediaPipe
+* Emotion analysis with DeepFace
+* Adaptive interface based on detected emotions
+
+  * Dynamic music
+  * Interface color changes
+  * Personalized messages
+  * Emotion analytics and charts
+* Webcam-based real-time interaction
+
+## Tech Stack
+
 ### Frontend
-- React
-- Vite
-- JavaScript
-- CSS
-- MediaPipe Face Landmarker
-- React Webcam
+
+* React
+* Vite
+* JavaScript
+* CSS
+* MediaPipe Face Landmarker
+* React Webcam
 
 ### Backend
-- Python
-- FastAPI
-- OpenCV
-- NumPy
-- DeepFace
-- Uvicorn
 
-## Arquitetura do sistema
+* Python
+* FastAPI
+* OpenCV
+* NumPy
+* DeepFace
+* Uvicorn
 
-Pipeline geral:
+## System Architecture
 
 ```text
 Webcam
    ↓
 MediaPipe Face Landmarker
    ↓
-Extração / deteção do rosto
+Face detection and tracking
    ↓
-Envio do frame para o backend
+Frame sent to the backend
    ↓
-DeepFace classifica a emoção
+DeepFace emotion classification
    ↓
-Processamento emocional
+Emotion processing
    ↓
-Interface adaptativa: cor, música, texto e gráficos
+Adaptive interface
+Music · Colors · Messages · Analytics
 ```
 
-## Instruções de como correr o projeto:
+## Running the Project
 
-Clonar o repositório:
-```text
-git clone <link-do-repositorio>
+### Clone the repository
+
+```bash
+git clone <repository-url>
 cd EmotionMirror
 ```
 
-Iniciar o backend:
-```text
+### Start the backend
+
+```bash
 cd backend
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-Abrir um novo terminal e iniciar o frontend:
-```text
+### Start the frontend
+
+Open a new terminal:
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Abrir o navegador em:
+Then open:
+
+```text
 http://localhost:5173
+```
 
-Permitir o acesso à webcam quando solicitado. O sistema iniciará automaticamente a deteção e análise emocional em tempo real.
+Allow webcam access when requested. The application will automatically start detecting and analyzing facial expressions in real time.
 
+## Team
 
+**Ana Carolina Machado** — 31424
+**Diana Matos** — 31399
 
-## Equipa
-Ana Carolina Machado nº 31424
-Diana Matos nº 31399
